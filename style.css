@@ -27,7 +27,7 @@ ul { list-style: none; padding: 0; }
 #header { position: fixed; inset: 0 0 auto; z-index: 5; background: var(--bg); padding: calc(env(safe-area-inset-top) + 10px) 16px 8px; }
 #header .wrap { max-width: 640px; margin: auto; display: flex; align-items: center; justify-content: space-between; min-height: 48px; }
 #header p { color: var(--soft); font-size: 14px; }
-#main { max-width: 672px; margin: auto; padding: calc(env(safe-area-inset-top) + 74px) 16px calc(env(safe-area-inset-bottom) + 210px); display: grid; gap: 12px; }
+#main { max-width: 672px; margin: auto; padding: calc(env(safe-area-inset-top) + 74px) 16px calc(var(--bot, 130px) + 80px); display: grid; gap: 12px; }
 #main > * { min-width: 0; }
 
 .flame .f1 { fill: #FFB84A; } .flame .f2 { fill: #FFF1C2; }
@@ -158,7 +158,7 @@ dialog::backdrop { background: rgb(10 22 36 / .5); }
 .colors { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; } .colors button { height: 44px; border-radius: 12px; background: var(--c); } .colors [aria-pressed=true] { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--accent); }
 .danger { display: flex; justify-content: space-between; border-top: 1px solid var(--line); padding-top: 6px; }
 
-#toast { position: fixed; z-index: 9; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 124px); background: var(--ink); color: var(--bg); border-radius: 14px; padding: 8px 16px; min-height: 44px; display: flex; align-items: center; gap: 14px; width: max-content; max-width: calc(100vw - 32px); font-size: 15px; }
+#toast { position: fixed; z-index: 9; left: 50%; transform: translateX(-50%); bottom: calc(var(--bot, 130px) + 10px); background: var(--ink); color: var(--bg); border-radius: 14px; padding: 8px 16px; min-height: 44px; display: flex; align-items: center; gap: 14px; width: max-content; max-width: calc(100vw - 32px); font-size: 15px; }
 #toast button { font-weight: 700; min-height: 36px; text-decoration: underline; text-underline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
 @media (min-width: 720px) { .book { --size: 24px; } dialog { margin: auto; border-radius: 24px; } }
@@ -167,3 +167,23 @@ dialog::backdrop { background: rgb(10 22 36 / .5); }
   .line { min-height: 38px; }
   .phrase { font-size: 13px; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 }
+
+/* Кілька відміток на день: сонце = рано, місяць = увечері */
+.slot .pic { width: 20px; height: 20px; color: var(--soft); } .slot .pic .a { fill: none; }
+
+/* Місяць: шапка з іконками стоїть на місці, дні гортаються під нею */
+body[data-view=month] #main { height: 100dvh; padding-bottom: calc(var(--bot, 130px) + 8px); grid-template-rows: minmax(0, 1fr); }
+.book { overflow: hidden auto; overscroll-behavior: contain; align-self: start; max-height: 100%; }
+.book .head { position: sticky; top: 0; z-index: 1; background: var(--card); border-bottom: 2px solid var(--line); }
+.book .legend { padding: 14px 12px; }
+
+/* Папки */
+.list .wide { display: block; padding: 0; min-height: 0; background: none; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#groups { display: grid; gap: 12px; } #groups section { min-width: 0; }
+.ghead { display: flex; align-items: center; justify-content: space-between; padding-right: 14px; }
+.gname { display: flex; align-items: center; gap: 8px; min-height: 48px; text-align: left; } .gname svg { width: 18px; height: 18px; color: var(--soft); flex: none; }
+#groups .list { min-height: 56px; } #groups .list:empty::after { content: "Порожня папка. Перетягни сюди справу"; color: var(--soft); font-size: 14px; border: 1.5px dashed var(--line); border-radius: 16px; display: grid; place-items: center; }
+.fold .list { display: none; } .fold section { background: var(--card); border-radius: 16px; padding-left: 14px; }
+.solo .hint { margin-top: 10px; }
+.in:focus { outline: none; }

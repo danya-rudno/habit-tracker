@@ -23,7 +23,7 @@ function starter() {
   const t = today();
   const h = (id, name, icon, color, type, goal, days) =>
     ({ id, name, icon, color, type, hidden: false, plans: [{ from: t, goal, days }] });
-  return {
+  return migrate({
     v: 2, startedAt: t, theme: "auto", days: {}, rescued: {}, timer: null,
     habits: [
       h("math", "Математика", "math", "#8EC9F0", "time", 60, ALL),
@@ -37,25 +37,38 @@ function starter() {
       h("sleep", "Заснути до 0:00", "moon", "#BFD877", "sleep", "00:00", ALL),
       { ...h("video", "Монтаж", "film", "#D9BC8C", "time", 120, ALL), solo: true },
     ],
-  };
+  });
 }
 
 /* ---------- перехід зі старої версії: записи лишаються, міняються лише налаштування ---------- */
 const OLD_ICONS = { "🌅": "sunrise", "🌙": "moon", "💪": "hand", "🤸": "core", "📐": "math", "🎧": "headphones", "📝": "pen", "💻": "code", "🧲": "atom", "🎬": "film", "📚": "book", "🏃": "watch", "🎹": "music", "💧": "drop", "💰": "coin", "🧹": "home", "⭐": "star" };
 function migrate(s) {
-  if (s.v >= 2) return s;
+  if (s.v < 2) toV2(s);
+  if (s.v < 3) toV3(s);
+  return s;
+}
+/* v3: папки, вправи на руку рано й увечері, вибір «половина чи повна ціль» */
+function toV3(s) {
+  s.groups = [{ id: "mode", name: "Режим і вправи" }, { id: "main", name: "Головні предмети" }, { id: "turn", name: "Сьогодні на черзі" }, { id: "solo", name: "Окремо" }];
+  for (const h of s.habits) {
+    h.group = h.solo ? "solo" : h.type !== "time" ? "mode" : (h.hidden ? h.oldDays : lastPlan(h).days).length === 7 ? "main" : "turn";
+    if (h.solo) h.plans.forEach((p) => { p.full = true; });
+    if (h.id === "arm" && h.type === "check") setPlan(h, { goal: 2 });
+  }
+  s.v = 3;
+}
+function toV2(s) {
   for (const h of s.habits) {
     h.icon = OLD_ICONS[h.icon] || h.icon;
     if (h.name === "Лягти до 0:00") h.name = "Заснути до 0:00";
     if (h.name === "Python / додатки") h.name = "Python";
-    if (ROTATION[h.id] && !h.hidden) setPlan(h, lastPlan(h).goal, ROTATION[h.id]);
+    if (ROTATION[h.id] && !h.hidden) setPlan(h, { days: ROTATION[h.id] });
   }
   let video = s.habits.find((h) => h.id === "video");
   if (!video) s.habits.push(video = starter().habits.find((h) => h.id === "video"));
   Object.assign(video, { solo: true, hidden: false });
-  setPlan(video, 120, ALL);
+  setPlan(video, { goal: 120, days: ALL });
   s.v = 2;
-  return s;
 }
 
 /* ---------- збереження ---------- */
@@ -90,28 +103,33 @@ function planOn(h, k) {
   return p;
 }
 const lastPlan = (h) => h.plans[h.plans.length - 1];
-function setPlan(h, goal, days) {
-  const from = today();
+function setPlan(h, change) {   // change: лише те, що міняється (goal, days, full)
+  const from = today(), next = { ...lastPlan(h), ...change, from };
   h.plans = h.plans.filter((p) => p.from < from);
-  h.plans.push({ from, goal, days });
+  h.plans.push(next);
 }
 const isPlanned = (h, k) => !!planOn(h, k)?.days.includes(weekday(k));
 
-/* Скільки зроблено: 0, 0.5 або 1 */
+/* Справи по порядку папок */
+const ordered = () => S.groups.flatMap((g) => S.habits.filter((h) => h.group === g.id));
+
+/* Галочка може мати 1-3 відмітки на день. Зберігаємо суму: 1 = перша, 2 = друга, 4 = третя */
+const slotsDone = (v) => [1, 2, 4].filter((bit) => v & bit).length;
+
+/* Скільки зроблено: 0, 0.5 або 1. Повертає 0.5, лише якщо половина цілі вже запалює вогник */
 const clock = (t, night) => {
   const [h, m] = t.split(":").map(Number);
   return h * 60 + m + (night && h < 12 ? 1440 : 0);   // 00:30 пізніше за 23:00
 };
 function filled(h, k) {
-  const goal = (planOn(h, k) || h.plans[0]).goal;
+  const { goal, full } = planOn(h, k) || h.plans[0];
   if (h.type === "wake" || h.type === "sleep") {
     const t = dayOf(k)[h.type], night = h.type === "sleep";
     return t && clock(t, night) <= clock(goal, night) ? 1 : 0;
   }
   const v = minutes(h, k);
-  if (h.type === "check") return v ? 1 : 0;
-  if (h.solo) return v >= goal ? 1 : 0;   // окрема справа (монтаж): лише повна ціль
-  return v >= goal ? 1 : v >= goal / 2 ? 0.5 : 0;
+  if (h.type === "check") return slotsDone(v) >= goal ? 1 : 0;
+  return v >= goal ? 1 : v >= goal / 2 && !full ? 0.5 : 0;
 }
 
 /* ---------- стан: done, miss, rest (не за планом), saved (врятовано), open (ще є час) ---------- */
