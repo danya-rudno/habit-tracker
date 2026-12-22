@@ -148,14 +148,22 @@ const choice = (field, value, options) => `<div class="seg" role="group">${optio
 const timeField = (field, label, value) => `<label class="time"><span>${label}</span>
   <span class="tbox ${value ? "" : "none"}"><input type="time" data-field="${field}" value="${value || ""}"></span></label>`;
 
+/* Повідомлення наступного дня: що згасло і чи можна це повернути */
+function rescueCard() {
+  const lost = lostYesterday(), wait = rescueWait();
+  if (!lost.length) return "";
+  const names = `<p><b>${lost.map(esc).join(", ")}</b></p>`;
+  if (wait) return `<section class="card rescue">${flame(0)}<div><b>Вчора згасло</b>${names}<p>Повторний запал буде доступний через ${wait} ${plural(wait, "день", "дні", "днів")}.</p></div></section>`;
+  return `<section class="card rescue">${flame(1)}<div><b>Вчора ти пропустив</b>${names}<p>Можеш запалити все це знову, і серія піде далі. Доступно раз на 7 днів.</p>
+    <button class="btn" data-act="rescue">Запалити знову</button></div></section>`;
+}
 function renderDay() {
   const d = dayOf(date), t = today(), past = date <= t && date >= S.startedAt;
   const lesson = date === t ? dayOf(addDays(t, -1)).fix : "";
   const insta = Array.from({ length: 41 }, (_, i) => i * 15);
   $("#main").innerHTML = `
     <div id="week" class="week"></div>
-    ${date === t && canRescue() ? `<section class="card rescue">${flame(1)}<div><b>Вчора вогник згас</b><p>Раз на тиждень його можна запалити знову. Вчорашній день у серію не зарахується.</p>
-      <button class="btn" data-act="rescue">Запалити знову</button></div></section>` : ""}
+    ${date === t ? rescueCard() : ""}
     ${lesson ? `<section class="card lesson"><small>Вчора ти вирішив</small><p>${esc(lesson)}</p></section>` : ""}
     ${past ? `<section class="card"><h2>Ранок</h2>
       <div class="times">${timeField("sleep", "Заснув", d.sleep)}${timeField("wake", "Прокинувся", d.wake)}</div>
@@ -238,15 +246,16 @@ function renderProgress() {
 /* ---------- СПРАВИ Й НАЛАШТУВАННЯ ---------- */
 const daysText = (days) => days.length === 7 ? "щодня" : days.length ? days.map((n) => WD[n - 1]).join(", ") : "без днів";
 const grip = (name, cls = "") => `<button class="grip ${cls}" aria-label="Перетягнути: ${esc(name)}. Або стрілки вгору і вниз">${svg('<path d="M5 9h14M5 15h14"/>')}</button>`;
+const pencil = (act, id, name) => `<button class="pencil" data-act="${act}" data-id="${id}" aria-label="Змінити: ${esc(name)}">${svg('<path d="M5 19l1-4L16 5l3 3L9 18z"/>')}</button>`;
 function renderHabits() {
-  header("Справи", "Тягни за ≡, щоб переставити справу чи папку");
+  header("Справи", "Олівець змінює, ≡ перетягує");
   const hidden = S.habits.filter((h) => h.hidden);
-  const row = (h) => `<li style="--c:${h.color}" data-id="${h.id}"><button class="open" data-act="edit" data-id="${h.id}"><span class="ico">${icon(h.icon)}</span>
-      <span class="txt"><b>${esc(h.name)}</b><small>${h.hidden ? "схована" : daysText(lastPlan(h).days)}${h.type === "time" ? `, ${fmt(lastPlan(h).goal)}` : ""}</small></span></button>
+  const row = (h) => `<li style="--c:${h.color}" data-id="${h.id}"><div class="open"><span class="ico">${icon(h.icon)}</span>
+      <span class="txt"><b>${esc(h.name)}</b><small>${h.hidden ? "схована" : daysText(lastPlan(h).days)}${h.type === "time" ? `, ${fmt(lastPlan(h).goal)}` : ""}</small></span></div>${pencil("edit", h.id, h.name)}
       ${h.hidden ? `<button class="link" data-act="unhide" data-id="${h.id}">Повернути</button>`
         : grip(h.name)}</li>`;
   $("#main").innerHTML = `<div class="two">${btn("add", "Додати справу", "btn")}${btn("gadd", "Нова папка")}</div>
-    <div id="groups">${S.groups.map((g) => `<section data-id="${g.id}"><div class="ghead"><button class="gname" data-act="gedit" data-id="${g.id}"><h2>${esc(g.name)}</h2>${svg('<path d="M5 19l1-4L16 5l3 3L9 18z"/>')}</button>${grip(`папку ${g.name}`, "ggrip")}</div>
+    <div id="groups">${S.groups.map((g) => `<section data-id="${g.id}"><div class="ghead"><h2>${esc(g.name)}</h2>${pencil("gedit", g.id, g.name)}${grip(`папку ${g.name}`, "ggrip")}</div>
       <ul class="list sortable">${S.habits.filter((h) => h.group === g.id && !h.hidden).map(row).join("")}</ul></section>`).join("")}</div>
     ${hidden.length ? `<h2 class="sec">Сховані</h2><ul class="list">${hidden.map(row).join("")}</ul>` : ""}
     <section class="card"><h2>Тема</h2><div class="seg">${[["auto", "Як на телефоні"], ["light", "Світла"], ["dark", "Темна"]].map(([v, n]) =>

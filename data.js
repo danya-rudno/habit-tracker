@@ -164,13 +164,20 @@ function streak(statusOf, from, to = today(), minusOn = () => false) {
 const habitStreak = (h, to) => streak((k) => habitStatus(h, k), h.plans[0].from, to);
 const dayStreak = (to) => streak(dayStatus, S.startedAt, to, (k) => dayOf(k).first === "phone");   // телефон зранку = -1
 
-/* Повторний запал: раз на тиждень рятує всі вогники за вчора */
-function canRescue() {
-  const t = today(), y = addDays(t, -1), before = addDays(t, -2);
-  if (y < S.startedAt || S.rescued[y]) return false;
-  if (Object.values(S.rescued).some((used) => monday(used) === monday(t))) return false;
-  if (dayStatus(y) === "miss" && dayStreak(before).now > 0) return true;
-  return S.habits.some((h) => !h.hidden && habitStatus(h, y) === "miss" && habitStreak(h, before).now > 0);
+/* Повторний запал: раз на 7 днів рятує всі вогники, які згасли вчора */
+function lostYesterday() {   // назви того, що згасло
+  const y = addDays(today(), -1), before = addDays(y, -1);
+  if (y < S.startedAt || S.rescued[y]) return [];
+  const names = ordered().filter((h) => !h.hidden && habitStatus(h, y) === "miss" && habitStreak(h, before).now > 0).map((h) => h.name);
+  if (dayStatus(y) === "miss" && dayStreak(before).now > 0) names.push("Вогник дня");
+  return names;
+}
+function rescueWait() {      // скільки днів чекати: 0 = можна вже
+  const last = Object.values(S.rescued).sort().pop();
+  if (!last) return 0;
+  let n = 0;
+  while (addDays(last, 7) > addDays(today(), n)) n++;
+  return n;
 }
 function rescue() {
   S.rescued[addDays(today(), -1)] = today();
@@ -185,7 +192,7 @@ const systemDark = matchMedia("(prefers-color-scheme: dark)");
 function applyTheme() {
   const dark = S.theme === "dark" || (S.theme === "auto" && systemDark.matches);
   document.documentElement.dataset.theme = dark ? "dark" : "light";
-  document.querySelector("meta[name=theme-color]").content = dark ? "#0F1B2A" : "#F1F7FC";
+  document.querySelector("meta[name=theme-color]").content = dark ? "#0F1B2A" : "#DCE8F2";
 }
 systemDark.addEventListener("change", applyTheme);
 applyTheme();
