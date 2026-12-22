@@ -18,33 +18,51 @@ const today = () => toKey(new Date(Date.now() - NIGHT_HOUR * 3600e3));
 
 /* ---------- стартовий набір: усе можна змінити в додатку ---------- */
 const ALL = [1, 2, 3, 4, 5, 6, 7];
+const ROTATION = { pol: [1, 2, 4, 5, 7], phys: [1, 3, 4, 6], py: [2, 3, 5, 6, 7] };   // щодня рівно 2 з 3
 function starter() {
   const t = today();
   const h = (id, name, icon, color, type, goal, days) =>
     ({ id, name, icon, color, type, hidden: false, plans: [{ from: t, goal, days }] });
   return {
-    v: 1, startedAt: t, theme: "auto", days: {}, rescued: {}, timer: null,
+    v: 2, startedAt: t, theme: "auto", days: {}, rescued: {}, timer: null,
     habits: [
-      h("wake", "Встати до 8:00", "🌅", "#F5D469", "wake", "08:00", ALL),
-      h("arm", "Вправи на руку", "💪", "#F4A58F", "check", 1, ALL),
-      h("back", "Спина або прес", "🤸", "#F0A3C0", "check", 1, ALL),
-      h("math", "Математика", "📐", "#8EC9F0", "time", 60, ALL),
-      h("eng", "Англійська", "🎧", "#8FD6B8", "time", 60, ALL),
-      h("pol", "Польська", "📝", "#B9A8EA", "time", 60, [1, 3, 5]),
-      h("py", "Python / додатки", "💻", "#93A8EE", "time", 60, [1, 3, 5, 6]),
-      h("phys", "Фізика", "🧲", "#7CCFD3", "time", 60, [2, 4]),
-      h("video", "Монтаж", "🎬", "#D9BC8C", "time", 60, [2, 4, 6]),
-      h("sleep", "Лягти до 0:00", "🌙", "#BFD877", "sleep", "00:00", ALL),
+      h("math", "Математика", "math", "#8EC9F0", "time", 60, ALL),
+      h("eng", "Англійська", "headphones", "#8FD6B8", "time", 60, ALL),
+      h("pol", "Польська", "pen", "#B9A8EA", "time", 60, ROTATION.pol),
+      h("phys", "Фізика", "atom", "#7CCFD3", "time", 60, ROTATION.phys),
+      h("py", "Python", "code", "#93A8EE", "time", 60, ROTATION.py),
+      h("wake", "Встати до 8:00", "sunrise", "#F5D469", "wake", "08:00", ALL),
+      h("arm", "Вправи на руку", "hand", "#F4A58F", "check", 1, ALL),
+      h("back", "Спина або прес", "core", "#F0A3C0", "check", 1, ALL),
+      h("sleep", "Заснути до 0:00", "moon", "#BFD877", "sleep", "00:00", ALL),
+      { ...h("video", "Монтаж", "film", "#D9BC8C", "time", 120, ALL), solo: true },
     ],
   };
+}
+
+/* ---------- перехід зі старої версії: записи лишаються, міняються лише налаштування ---------- */
+const OLD_ICONS = { "🌅": "sunrise", "🌙": "moon", "💪": "hand", "🤸": "core", "📐": "math", "🎧": "headphones", "📝": "pen", "💻": "code", "🧲": "atom", "🎬": "film", "📚": "book", "🏃": "watch", "🎹": "music", "💧": "drop", "💰": "coin", "🧹": "home", "⭐": "star" };
+function migrate(s) {
+  if (s.v >= 2) return s;
+  for (const h of s.habits) {
+    h.icon = OLD_ICONS[h.icon] || h.icon;
+    if (h.name === "Лягти до 0:00") h.name = "Заснути до 0:00";
+    if (h.name === "Python / додатки") h.name = "Python";
+    if (ROTATION[h.id] && !h.hidden) setPlan(h, lastPlan(h).goal, ROTATION[h.id]);
+  }
+  let video = s.habits.find((h) => h.id === "video");
+  if (!video) s.habits.push(video = starter().habits.find((h) => h.id === "video"));
+  Object.assign(video, { solo: true, hidden: false });
+  setPlan(video, 120, ALL);
+  s.v = 2;
+  return s;
 }
 
 /* ---------- збереження ---------- */
 function load() {
   const raw = localStorage.getItem(KEY);
-  return raw ? JSON.parse(raw) : starter();
+  return raw ? migrate(JSON.parse(raw)) : starter();
 }
-let S = load();
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(S)); return true; }
   catch { return false; }
@@ -92,6 +110,7 @@ function filled(h, k) {
   }
   const v = minutes(h, k);
   if (h.type === "check") return v ? 1 : 0;
+  if (h.solo) return v >= goal ? 1 : 0;   // окрема справа (монтаж): лише повна ціль
   return v >= goal ? 1 : v >= goal / 2 ? 0.5 : 0;
 }
 
@@ -104,7 +123,7 @@ function outcome(k, ok, planned) {
 }
 const habitStatus = (h, k) => outcome(k, filled(h, k) > 0, isPlanned(h, k));
 function dayScore(k) {
-  const list = S.habits.filter((h) => isPlanned(h, k));
+  const list = S.habits.filter((h) => !h.solo && isPlanned(h, k));
   return { total: list.length, lit: list.filter((h) => filled(h, k) > 0).length };
 }
 function dayStatus(k) {
@@ -113,17 +132,19 @@ function dayStatus(k) {
 }
 
 /* Серія: пропуск обнуляє, вихідний і врятований день не рахуються */
-function streak(statusOf, from, to = today()) {
+function streak(statusOf, from, to = today(), minusOn = () => false) {
   let now = 0, best = 0;
   for (let k = from; k <= to; k = addDays(k, 1)) {
     const s = statusOf(k);
-    if (s === "done") best = Math.max(best, ++now);
+    if (s === "done") now++;
     else if (s === "miss") now = 0;
+    if (minusOn(k)) now = Math.max(0, now - 1);
+    best = Math.max(best, now);
   }
   return { now, best };
 }
 const habitStreak = (h, to) => streak((k) => habitStatus(h, k), h.plans[0].from, to);
-const dayStreak = (to) => streak(dayStatus, S.startedAt, to);
+const dayStreak = (to) => streak(dayStatus, S.startedAt, to, (k) => dayOf(k).first === "phone");   // телефон зранку = -1
 
 /* Повторний запал: раз на тиждень рятує всі вогники за вчора */
 function canRescue() {
@@ -137,6 +158,9 @@ function rescue() {
   S.rescued[addDays(today(), -1)] = today();
   return save();
 }
+
+/* S: усі дані додатка. Читаємо їх тут, коли всі правила вище вже готові */
+let S = load();
 
 /* ---------- тема: вмикаємо одразу, щоб екран не блимав ---------- */
 const systemDark = matchMedia("(prefers-color-scheme: dark)");
