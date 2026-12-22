@@ -34,6 +34,7 @@ ul { list-style: none; padding: 0; }
 #main > * { min-width: 0; }
 
 .flame .f1 { fill: #FFB84A; } .flame .f2 { fill: #FFF1C2; }
+.flame .f3 { fill: rgb(255 255 255 / .38); } .flame.off .f3 { fill: none; }
 .flame.lvl1 .f1 { fill: #F58A6C; } .flame.lvl2 .f1 { fill: #EB7FA8; } .flame.lvl3 .f1 { fill: #A48BE8; }
 .flame.lvl4 .f1 { fill: #5BAEEB; } .flame.lvl5 .f1 { fill: #45BFA5; }
 .flame.off .f1 { fill: var(--line); } .flame.off .f2 { fill: var(--card); }
@@ -44,7 +45,8 @@ ul { list-style: none; padding: 0; }
 @keyframes pop { 40% { transform: scale(1.45) rotate(-6deg); } }
 
 /* Тиждень */
-.week { display: grid; grid-template-columns: repeat(7, 1fr); }
+.week { overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.track3 { display: flex; transform: translateX(-100%); } .wk { flex: 0 0 100%; display: grid; grid-template-columns: repeat(7, 1fr); }
 .week button { display: grid; justify-items: center; gap: 4px; padding: 6px 0 8px; }
 .week span { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--accent) var(--p), var(--line) 0); }
 .week i { font-style: normal; font-size: 15px; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--bg); }
@@ -191,3 +193,14 @@ body[data-view=month] #main { height: 100dvh; padding-bottom: calc(var(--bot, 13
 .solo .hint { margin-top: 10px; }
 .in:focus { outline: none; }
 .pencil { width: 44px; height: 52px; flex: none; display: grid; place-items: center; color: var(--accent); } .pencil svg { width: 20px; height: 20px; }
+
+/* Прозорий перемикач накриває весь квадратик */
+.box input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; } .box input:disabled { cursor: default; }
+.box:focus-within:has(:focus-visible) { outline: 2px solid var(--accent); border-radius: 12px; }
+fieldset { border: 0; padding: 0; min-width: 0; } fieldset:disabled { opacity: .5; }
+
+/* Шапка місяця: суцільна кольорова смуга, щоб не зливалася з днями */
+.book .head { background: var(--accent); color: var(--on-accent); border: 0; min-height: 46px; box-shadow: 0 3px 10px rgb(10 22 36 / .25); }
+.book .head .num { border-right-color: transparent; }
+.book .head .phrase { color: inherit; font: 600 14px/1.2 -apple-system, "SF Pro Text", "Segoe UI", Roboto, sans-serif; }
+.book .head .pic { width: var(--size); height: var(--size); stroke-width: 1.9; }

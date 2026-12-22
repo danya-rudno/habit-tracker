@@ -27,9 +27,10 @@ const plural = (n, one, few, many) => {
   const a = n % 10, b = n % 100;
   return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many;
 };
-const flame = (n, cls = "") => `<svg class="flame ${cls} ${n ? `lvl${Math.min(5, Math.floor(n / LEVEL))}` : "off"}" viewBox="0 0 24 24" aria-hidden="true">
-  <path class="f1" d="M12 2C13 6 18 8.5 18.5 14C18.9 18.5 15.8 22 12 22C8.2 22 5.1 18.7 5.5 14.3C5.7 11.8 7 10 8.2 8.6C8.6 10 9.3 10.8 10.2 11.2C9.8 7.8 10.3 4.5 12 2Z"/>
-  <path class="f2" d="M12 21C9.9 21 8.6 19.4 8.8 17.4C9 15.6 10.8 14.6 11.7 12.6C13.6 14 15.3 15.6 15.2 17.7C15.1 19.6 13.8 21 12 21Z"/></svg>`;
+const flame = (n, cls = "") => `<svg class="flame ${cls} ${n ? `lvl${Math.min(5, Math.floor(n / LEVEL))}` : "off"}" viewBox="50 50 412 412" aria-hidden="true">
+  <path class="f1" d="M290 62C292 146 394 192 396 306C397 390 334 448 256 448C178 448 115 390 116 308C117 252 144 214 172 172C174 204 184 224 204 236C200 164 236 102 290 62Z"/>
+  <path class="f3" d="M240 196C246 262 340 284 338 362C337 416 300 448 256 448C206 448 168 414 170 360C172 298 232 274 240 196Z"/>
+  <path class="f2" d="M264 312C266 350 304 364 303 402C302 432 282 448 256 448C228 448 208 430 209 402C210 366 258 356 264 312Z"/></svg>`;
 const svg = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const icon = (name) => ICON[name]
   ? `<svg class="pic" viewBox="0 0 24 24" aria-hidden="true"><path class="a" d="${ICON[name][0]}"/><path d="${ICON[name][1]}"/></svg>` : esc(name);
@@ -90,30 +91,66 @@ function dayHeader() {
   const sub = date < S.startedAt ? "до початку" : total ? `${lit} з ${total} ${plural(total, "справи", "справ", "справ")}` : "вільний день";
   header(title, sub, `<button class="day-flame" data-act="tab" data-id="progress" aria-label="Серія днів: ${s}">${flame(s, dayStatus(t) === "done" ? "" : "wait")}<b>${s}</b></button>`);
 }
+/* Три тижні поруч: минулий, поточний, наступний. Видно середній, решта чекають на свайп */
 function weekStrip() {
-  const start = monday(date);
-  return ALL.map((n) => {
-    const k = addDays(start, n - 1), { total, lit } = dayScore(k), part = total ? lit / total : 0;
-    return `<button data-act="day" data-id="${k}" class="${dayStatus(k) === "done" ? "lit" : ""} ${k === today() ? "today" : ""}" ${k === date ? 'aria-current="date"' : ""} aria-label="${WD_FULL[n - 1]}, ${dayMonth(k)}">
-      <small>${WD[n - 1]}</small><span style="--p:${part * 100}%"><i>${toDate(k).getDate()}</i></span></button>`;
-  }).join("");
+  const one = (shift) => {
+    const start = addDays(monday(date), shift * 7);
+    return `<div class="wk" ${shift ? "inert" : ""}>${ALL.map((n) => {
+      const k = addDays(start, n - 1), { total, lit } = dayScore(k), part = total ? lit / total : 0;
+      return `<button data-act="day" data-id="${k}" class="${dayStatus(k) === "done" ? "lit" : ""} ${k === today() ? "today" : ""}" ${k === date ? 'aria-current="date"' : ""} aria-label="${WD_FULL[n - 1]}, ${dayMonth(k)}">
+        <small>${WD[n - 1]}</small><span style="--p:${part * 100}%"><i>${toDate(k).getDate()}</i></span></button>`;
+    }).join("")}</div>`;
+  };
+  return `<div class="track3">${[-1, 0, 1].map(one).join("")}</div>`;
 }
+/* Свайп: тиждень їде за пальцем. Далі чверті ширини або швидким рухом перегортається */
+let swiped = false;
+$("#main").addEventListener("pointerdown", (e) => {
+  const box = e.target.closest("#week");
+  if (!box || e.button) return;
+  const track = $(".track3", box), width = box.offsetWidth, x0 = e.clientX, t0 = e.timeStamp;
+  let dx = 0;
+  swiped = false;
+  const move = (ev) => {
+    if (ev.pointerId !== e.pointerId) return;
+    dx = ev.clientX - x0;
+    if (Math.abs(dx) > 8) swiped = true;      // це вже свайп, а не дотик до дня
+    if (swiped) track.style.transform = `translateX(${dx - width}px)`;
+  };
+  const end = (ev) => {
+    if (ev.pointerId !== e.pointerId) return;
+    removeEventListener("pointermove", move); removeEventListener("pointerup", end); removeEventListener("pointercancel", end);
+    if (!swiped) return;
+    const fast = Math.abs(dx) / Math.max(1, ev.timeStamp - t0) > 0.4;
+    const step = ev.type === "pointerup" && (Math.abs(dx) > width / 4 || (fast && Math.abs(dx) > 24)) ? -Math.sign(dx) : 0;
+    track.style.transition = "transform .22s ease-out";
+    track.style.transform = `translateX(${-width * (1 + step)}px)`;
+    setTimeout(() => {
+      swiped = false;
+      if (!track.isConnected) return;
+      if (step) { date = addDays(date, step * 7); render(); }
+      else track.removeAttribute("style");
+    }, 230);
+  };
+  addEventListener("pointermove", move); addEventListener("pointerup", end); addEventListener("pointercancel", end);
+});
 const TICK = svg('<path d="M5 12.500l4.500 4.500L19 7.500"/>');
 const SLOTS = { 2: [[1, "ранок", "sunrise"], [2, "вечір", "moon"]], 3: [[1, "ранок", "sunrise"], [2, "день", "star"], [4, "вечір", "moon"]] };
+/* Прозорий системний перемикач поверх квадратика: саме він дає вібрацію на iPhone, звичайна кнопка так не вміє */
+const tap = (act, h, label, on, off, extra = "") => `<input type="checkbox" switch data-act="${act}" data-id="${h.id}" ${extra} ${on ? "checked" : ""} ${off ? "disabled" : ""} aria-label="${esc(label)}">`;
 function habitRow(h) {
   const part = filled(h, date), n = habitStreak(h).now, goal = (planOn(h, date) || lastPlan(h)).goal;
   const auto = h.type === "wake" || h.type === "sleep", future = date > today();
   let note;
   if (h.type === "time") { const m = minutes(h, date); note = m ? `${fmt(m)} з ${fmt(goal)}` : fmt(goal); }
-  else if (h.type === "check") note = goal > 1 ? `${slotsDone(minutes(h, date))} з ${goal}` : part ? "зроблено" : "галочка";
+  else if (h.type === "check") note = goal > 1 ? `${slotsDone(minutes(h, date))} з ${goal}` : "";
   else { const t = dayOf(date)[h.type]; note = t ? `${h.type === "wake" ? "прокинувся" : "заснув"} о ${t}` : "вкажи час у блоці «Ранок»"; }
   const slots = h.type === "check" && goal > 1 ? SLOTS[goal] : null, v = minutes(h, date);
-  const body = `<span class="ico">${icon(h.icon)}</span><span class="txt"><b>${esc(h.name)}</b><small>${note}</small></span>
+  const body = `<span class="ico">${icon(h.icon)}</span><span class="txt"><b>${esc(h.name)}</b>${note ? `<small>${note}</small>` : ""}</span>
     <span class="fl" aria-label="Серія: ${n}">${flame(n, part ? "" : "wait")}${n || ""}</span>`;
   return `<li style="--c:${h.color}">
     ${h.type === "time" && !future ? `<button class="open" data-act="habit" data-id="${h.id}">${body}</button>` : `<div class="open">${body}</div>`}
-    ${slots ? slots.map(([bit, name, pic]) => `<button class="box slot" data-act="slot" data-id="${h.id}" data-bit="${bit}" data-fill="${v & bit ? 1 : 0}" ${future ? "disabled" : ""} aria-pressed="${!!(v & bit)}" aria-label="${esc(h.name)}, ${name}">${v & bit ? TICK : icon(pic)}</button>`).join("") : `<button class="box" data-act="mark" data-id="${h.id}" data-fill="${part}" ${future || auto ? "disabled" : ""}
-      aria-label="${esc(h.name)}: ${part === 1 ? "зроблено" : part ? "половина" : "не зроблено"}">${part === 1 ? TICK : ""}</button>`}</li>`;
+    ${slots ? slots.map(([bit, name, pic]) => `<span class="box slot" data-fill="${v & bit ? 1 : 0}">${v & bit ? TICK : icon(pic)}${tap("slot", h, `${h.name}, ${name}`, v & bit, future, `data-bit="${bit}"`)}</span>`).join("") : `<span class="box" data-fill="${part}">${part === 1 ? TICK : ""}${tap("mark", h, `${h.name}: ${part === 1 ? "зроблено" : part ? "половина" : "не зроблено"}`, part === 1, future || auto)}</span>`}</li>`;
 }
 /* Папки йдуть у порядку, який ти виставив у «Справах» */
 function dayList() {
@@ -158,16 +195,16 @@ function rescueCard() {
     <button class="btn" data-act="rescue">Запалити знову</button></div></section>`;
 }
 function renderDay() {
-  const d = dayOf(date), t = today(), past = date <= t && date >= S.startedAt;
+  const d = dayOf(date), t = today(), past = date <= t && date >= S.startedAt, future = date > t;
   const lesson = date === t ? dayOf(addDays(t, -1)).fix : "";
   const insta = Array.from({ length: 41 }, (_, i) => i * 15);
   $("#main").innerHTML = `
     <div id="week" class="week"></div>
     ${date === t ? rescueCard() : ""}
     ${lesson ? `<section class="card lesson"><small>Вчора ти вирішив</small><p>${esc(lesson)}</p></section>` : ""}
-    ${past ? `<section class="card"><h2>Ранок</h2>
+    ${past || future ? `<section class="card"><h2>Ранок</h2><fieldset ${future ? "disabled" : ""}>
       <div class="times">${timeField("sleep", "Заснув", d.sleep)}${timeField("wake", "Прокинувся", d.wake)}</div>
-      <p class="q">Деградував зранку?</p>${choice("first", d.first, [["phone", "Так, взяв телефон"], ["study", "Ні, не брав"]])}<p class="hint">Телефон зранку забирає 1 вогник із загальної серії.</p></section>` : ""}
+      <p class="q">Деградував зранку?</p>${choice("first", d.first, [["phone", "Так, взяв телефон"], ["study", "Ні, не брав"]])}<p class="hint">Телефон зранку забирає 1 вогник із загальної серії.</p></fieldset>${future ? `<p class="hint">Заповниш, коли настане цей день.</p>` : ""}</section>` : ""}
     ${date === t ? `<button class="btn start" data-act="stuck">Не можу почати</button>` : ""}
     <div id="list"></div>
     ${past ? `<section class="card"><h2>Вечірній звіт</h2>
@@ -525,7 +562,10 @@ const ACTIONS = {
 };
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-act]");
-  if (b && !b.disabled) ACTIONS[b.dataset.act](b);
+  if (!b || b.matches(":disabled") || (swiped && b.closest("#week"))) return;
+  if (b.type !== "checkbox") return ACTIONS[b.dataset.act](b);
+  navigator.vibrate?.(12);                        // Android
+  setTimeout(() => ACTIONS[b.dataset.act](b));    // спершу iPhone завершує дотик і вібрує, потім оновлюємо список
 });
 /* Поля вводу зберігаються одразу, поки пишеш */
 $("#main").addEventListener("input", (e) => {
