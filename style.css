@@ -206,3 +206,7 @@ fieldset { border: 0; padding: 0; min-width: 0; } fieldset:disabled { opacity: .
 .book .head .phrase { color: inherit; font: 600 14px/1.2 -apple-system, "SF Pro Text", "Segoe UI", Roboto, sans-serif; }
 .book .head .pic { width: var(--size); height: var(--size); stroke-width: 1.9; }
 .line.today .c.todo::before { border-color: var(--soft); }
+
+/* Вибір справи у «Не можу почати» */
+.pick { display: grid; gap: 8px; } .pick button { display: flex; align-items: center; gap: 12px; text-align: left; background: var(--bg); border-radius: 16px; padding: 10px 12px; min-height: 60px; } .pick button > svg { width: 20px; height: 20px; color: var(--soft); }
+select { text-align: center; text-align-last: center; }
