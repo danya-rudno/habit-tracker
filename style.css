@@ -117,15 +117,16 @@ ul { list-style: none; padding: 0; }
 .book .pic { width: calc(var(--size) * .85); height: calc(var(--size) * .85); stroke-width: 2; } .book .pic .a { fill: none; }
 
 /* Місяць: розгорнутий блокнот */
-.book { --size: min(20px, calc(48vw / var(--n))); background: var(--card); border-radius: 6px 18px 18px 6px; overflow: hidden; border-left: 5px solid var(--tint); }
-.line { width: 100%; display: flex; align-items: center; min-height: 34px; border-bottom: 1px solid var(--line); text-align: left; padding-right: 6px; }
+.book { --size: min(20px, calc(48vw / var(--n))); background: var(--card); border-radius: 18px; }
+.line { width: 100%; display: flex; align-items: center; min-height: 42px; border-bottom: 1px solid var(--line); text-align: left; padding-right: 6px; }
 .line:last-child { border: 0; }
-.num { width: 32px; flex: none; text-align: center; font-size: 14px; color: var(--soft); font-variant-numeric: tabular-nums; align-self: stretch; display: grid; place-items: center; border-right: 1px solid #F0A3C0; }
+.num { width: 48px; flex: none; display: grid; justify-items: center; line-height: 1.1; font-variant-numeric: tabular-nums; } .num b { font-size: 15px; font-weight: 600; } .num small { font-size: 11px; }
 .phrase { flex: 1; min-width: 0; padding: 0 8px; font: italic 15px/1.2 ui-serif, Georgia, serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cells { display: flex; flex: none; } .cells i { width: var(--size); height: var(--size); font-style: normal; }
 .head { min-height: 38px; } .head .phrase { color: var(--soft); } .head .cells i { font-size: calc(var(--size) * .68); display: grid; place-items: center; }
 .end { width: 20px; flex: none; } .end svg { width: 18px; height: 18px; margin-left: 2px; }
-.line.today { background: var(--tint); } .line.today .num { color: var(--ink); font-weight: 700; } .line.sun { border-bottom-width: 2px; }
+.line.today { background: var(--tint); } .line.today .num b, .line.today .num small { color: var(--accent); font-weight: 700; }
+.line.sun { border-bottom: 2px solid color-mix(in srgb, var(--accent) 45%, var(--line)); } .line.before { opacity: .45; } .line.before .cells { visibility: hidden; }
 .c { position: relative; display: inline-block; }
 .c::before { content: ""; position: absolute; inset: 2px; border-radius: 4px; border: 1px solid var(--line); }
 .c.done::before { background: var(--k); border-color: var(--k); }
@@ -169,7 +170,7 @@ dialog::backdrop { background: rgb(10 22 36 / .5); }
 @media (min-width: 720px) { .book { --size: 24px; } dialog { margin: auto; border-radius: 24px; } }
 @media (max-width: 719px) {   /* на телефоні фраза займає два рядки */
   .book { --size: min(20px, calc(43vw / var(--n))); }
-  .line { min-height: 38px; }
+  .line { min-height: 42px; }
   .phrase { font-size: 13px; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 }
 
@@ -178,7 +179,7 @@ dialog::backdrop { background: rgb(10 22 36 / .5); }
 
 /* Місяць: шапка з іконками стоїть на місці, дні гортаються під нею */
 body[data-view=month] #main { height: 100dvh; padding-bottom: calc(var(--bot, 130px) + 8px); grid-template-rows: minmax(0, 1fr); }
-.book { overflow: hidden auto; overscroll-behavior: contain; align-self: start; max-height: 100%; }
+.book { overflow: hidden auto; overscroll-behavior: contain; align-self: start; max-height: 100%; scrollbar-width: none; } .book::-webkit-scrollbar { display: none; }
 .book .head { position: sticky; top: 0; z-index: 1; background: var(--card); border-bottom: 2px solid var(--line); }
 .book .legend { padding: 14px 12px; }
 
@@ -201,6 +202,7 @@ fieldset { border: 0; padding: 0; min-width: 0; } fieldset:disabled { opacity: .
 
 /* Шапка місяця: суцільна кольорова смуга, щоб не зливалася з днями */
 .book .head { background: var(--accent); color: var(--on-accent); border: 0; min-height: 46px; box-shadow: 0 3px 10px rgb(10 22 36 / .25); }
-.book .head .num { border-right-color: transparent; }
+.book .head .num { font-weight: 600; font-size: 13px; }
 .book .head .phrase { color: inherit; font: 600 14px/1.2 -apple-system, "SF Pro Text", "Segoe UI", Roboto, sans-serif; }
 .book .head .pic { width: var(--size); height: var(--size); stroke-width: 1.9; }
+.line.today .c.todo::before { border-color: var(--soft); }

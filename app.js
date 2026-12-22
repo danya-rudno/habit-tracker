@@ -143,10 +143,10 @@ function habitRow(h) {
   const auto = h.type === "wake" || h.type === "sleep", future = date > today();
   let note;
   if (h.type === "time") { const m = minutes(h, date); note = m ? `${fmt(m)} з ${fmt(goal)}` : fmt(goal); }
-  else if (h.type === "check") note = goal > 1 ? `${slotsDone(minutes(h, date))} з ${goal}` : "";
+  else if (h.type === "check") note = `${slotsDone(minutes(h, date))} з ${goal}`;
   else { const t = dayOf(date)[h.type]; note = t ? `${h.type === "wake" ? "прокинувся" : "заснув"} о ${t}` : "вкажи час у блоці «Ранок»"; }
   const slots = h.type === "check" && goal > 1 ? SLOTS[goal] : null, v = minutes(h, date);
-  const body = `<span class="ico">${icon(h.icon)}</span><span class="txt"><b>${esc(h.name)}</b>${note ? `<small>${note}</small>` : ""}</span>
+  const body = `<span class="ico">${icon(h.icon)}</span><span class="txt"><b>${esc(h.name)}</b><small>${note}</small></span>
     <span class="fl" aria-label="Серія: ${n}">${flame(n, part ? "" : "wait")}${n || ""}</span>`;
   return `<li style="--c:${h.color}">
     ${h.type === "time" && !future ? `<button class="open" data-act="habit" data-id="${h.id}">${body}</button>` : `<div class="open">${body}</div>`}
@@ -231,9 +231,9 @@ function renderMonth() {
     return `<i class="c ${s === "open" ? "todo" : s} ${part === 0.5 || (!part && minutes(h, k)) ? "half" : ""}" style="--c:${h.color}"></i>`;
   };
   $("#main").innerHTML = `<div class="book" style="--n:${cols.length || 1}">
-    <div class="line head"><span class="num"></span><span class="phrase">Фраза дня</span><span class="cells">${cols.map((h) => `<i title="${esc(h.name)}">${icon(h.icon)}</i>`).join("")}</span><span class="end"></span></div>
-    ${days.map((k) => `<button class="line ${k === t ? "today" : ""} ${weekday(k) === 7 ? "sun" : ""}" data-act="day" data-id="${k}" aria-label="${dayMonth(k)}">
-      <span class="num">${toDate(k).getDate()}</span><span class="phrase">${esc(dayOf(k).phrase)}</span>
+    <div class="line head"><span class="num">День</span><span class="phrase">Фраза дня</span><span class="cells">${cols.map((h) => `<i title="${esc(h.name)}">${icon(h.icon)}</i>`).join("")}</span><span class="end"></span></div>
+    ${days.map((k) => `<button class="line ${k === t ? "today" : ""} ${weekday(k) === 7 ? "sun" : ""} ${k < S.startedAt ? "before" : ""}" data-act="day" data-id="${k}" aria-label="${dayMonth(k)}">
+      <span class="num"><b>${toDate(k).getDate()}</b><small>${WD[weekday(k) - 1]}</small></span><span class="phrase">${esc(dayOf(k).phrase)}</span>
       <span class="cells">${cols.map((h) => cell(h, k)).join("")}</span><span class="end">${dayStatus(k) === "done" ? flame(1) : ""}</span></button>`).join("")}
     <p class="legend"><span><i class="c done"></i>зроблено</span><span><i class="c done half"></i>половина</span><span><i class="c miss"></i>пропуск</span><span><i class="c saved"></i>врятовано</span><span><i class="c rest"></i>не за планом</span></p></div>`;
   $(".line.today")?.scrollIntoView({ block: "center" });
