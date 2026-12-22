@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Habit Tracker</title>
+  <meta name="description" content="Трекер справ і звичок: план на день, вогники, вечірній звіт">
+  <meta name="theme-color" content="#F1F7FC">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Habits">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icon-192.png">
+  <link rel="apple-touch-icon" href="./icon-180.png">
+  <link rel="stylesheet" href="./style.css">
+  <!-- data.js: дані й правила. app.js: екрани й кнопки -->
+  <script src="./data.js"></script>
+</head>
+<body>
+  <header id="header"></header>
+  <main id="main"></main>
+
+  <div id="bottom">
+    <div id="timer" hidden></div>
+    <div id="mover"></div>
+    <nav id="tabs" aria-label="Розділи"></nav>
+  </div>
+
+  <dialog id="sheet"></dialog>
+  <div id="toast" role="status" hidden></div>
+  <script src="./app.js"></script>
+</body>
+</html>
