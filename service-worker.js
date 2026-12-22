@@ -1,7 +1,7 @@
 // Зберігає файли додатка на телефоні, щоб він відкривався без інтернету.
 // ВАЖЛИВО: після кожної зміни коду збільшити номер версії, інакше телефон не побачить оновлення.
-const CACHE = "habit-tracker-v8";
-const FILES = ["./", "./style.css", "./icons.js", "./data.js", "./app.js", "./manifest.json",
+const CACHE = "habit-tracker-v9";
+const FILES = ["./", "./style.css", "./icons.js", "./data.js", "./sound.js", "./app.js", "./manifest.json",
   "./icon-180.png", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (e) => {

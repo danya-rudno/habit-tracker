@@ -177,7 +177,7 @@ function soloCard(h) {
       <span class="txt"><b>${esc(h.name)}</b><small>${m ? `${fmt(m)} з ${fmt(goal)}` : `ціль ${fmt(goal)}`}</small></span><span class="fl">${flame(n, filled(h, date) ? "" : "wait")}${n || ""}</span></div>
     <div class="bar"><i style="width:${Math.min(100, (m / goal) * 100)}%"></i></div>
     <div class="ctrl"><select data-solo="${h.id}" aria-label="Скільки часу" ${date > today() ? "disabled" : ""}>${steps.map((x) => `<option value="${x}" ${x === m ? "selected" : ""}>${fmt(x)}</option>`).join("")}</select>
-      ${date === today() && !S.timer ? btn("run", "Увімкнути таймер", "btn soft", `data-id="${h.id}" data-n="${Math.max(30, goal - m)}"`) : ""}</div>
+      ${date === today() && !S.timer ? btn("timer", "Увімкнути таймер", "btn soft", `data-id="${h.id}"`) : ""}</div>
     <p class="hint">Вибери час сам або ввімкни таймер, і він додасть його сюди.</p></section>`;
 }
 const choice = (field, value, options) => `<div class="seg" role="group">${options.map(([v, name]) =>
@@ -311,7 +311,7 @@ function minutesSheet(h) {
   const m = minutes(h, date), id = `data-id="${h.id}"`;
   openSheet(`<h2>${esc(h.name)}</h2><p class="mins">${fmt(m)}</p>
     <div class="grid4">${[-10, 10, 30, 60].map((n) => btn("plus", `${n > 0 ? "+" : "−"}${Math.abs(n)}`, "btn soft", `${id} data-n="${n}" ${n < 0 && !m ? "disabled" : ""}`)).join("")}</div>
-    ${date === today() && !S.timer ? btn("run", "Таймер на 30 хв", "btn", `${id} data-n="30"`) : ""}${btn("close", "Готово", "link")}`);
+    ${date === today() && !S.timer ? btn("timer", "Увімкнути таймер", "btn", id) : ""}${btn("close", "Готово", "link")}`);
 }
 
 /* Форма справи. draft: чернетка, поки не натиснуто «Зберегти» */
@@ -344,7 +344,13 @@ function readForm() {
 const passed = () => Math.max(0, (Date.now() - S.timer.start) / 60000);
 function startTimer(id, n) {
   S.timer = { id, start: Date.now(), target: n, date: today(), asked: false };
-  check(save()); sheet.close(); render();
+  check(save()); ring(); sheet.close(); render();
+}
+/* Готує дзвіночок на кінець таймера */
+function ring() {
+  if (S.sound === false) return Sound.stop();
+  const left = (S.timer.target - passed()) * 60;
+  Sound.play(left, `${find(S.timer.id).name}, ${fmt(S.timer.target)}`).then((ok) => ok || toast("Телефон не дозволив звук, але таймер іде"));
 }
 const elapsed = () => {
   const s = Math.floor(passed() * 60), h = Math.floor(s / 3600);
@@ -379,16 +385,20 @@ function finishSheet() {
 }
 /* «Не можу почати»: один екран. Угорі незроблені справи, нижче час, потім старт */
 const notDone = () => ordered().filter((h) => isPlanned(h, today()) && filled(h, today()) < 1 && (h.type === "time" || h.type === "check"));
-let start = { id: "", n: 10 };   // що вибрано на цьому екрані
+let start = { id: "", n: 10, only: false };   // що вибрано. only: справа вже відома, лишилося вибрати час
 function stuckSheet() {
   if (S.timer) return finishSheet();
   const list = notDone();
-  if (!list.length) return openSheet(`<h2>Усе зроблено</h2><p>На сьогодні справ не лишилося. Можеш відпочити.</p>${btn("close", "Добре", "btn")}`);
-  const h = list.find((x) => x.id === start.id);
-  openSheet(`<h2>З чого почнеш?</h2>
-    <div class="pick">${list.map((x) => `<button type="button" data-act="pick" data-id="${x.id}" style="--c:${x.color}" aria-pressed="${x === h}"><span class="ico">${icon(x.icon)}</span><span>${esc(x.name)}</span></button>`).join("")}</div>
+  if (!list.length && !start.only) return openSheet(`<h2>Усе зроблено</h2><p>На сьогодні справ не лишилося. Можеш відпочити.</p>${btn("close", "Добре", "btn")}`);
+  const h = start.only ? find(start.id) : list.find((x) => x.id === start.id);
+  const times = start.only ? [15, 30, 60, 90, 120] : [10, 20, 30, 60];
+  openSheet(`<h2>${start.only ? esc(h.name) : "З чого почнеш?"}</h2>
+    ${start.only ? "" : `<div class="pick">${list.map((x) => `<button type="button" data-act="pick" data-id="${x.id}" style="--c:${x.color}" aria-pressed="${x === h}"><span class="ico">${icon(x.icon)}</span><span>${esc(x.name)}</span></button>`).join("")}</div>`}
     <p class="q">На скільки хвилин</p>
-    <div class="seg">${[10, 20, 30, 60].map((n) => `<button type="button" data-act="len" data-v="${n}" aria-pressed="${start.n === n}">${n}</button>`).join("")}</div>
+    <div class="seg">${times.map((n) => `<button type="button" data-act="len" data-v="${n}" aria-pressed="${start.n === n}">${n}</button>`).join("")}</div>
+    <p class="q">Звук у кінці</p>
+    <div class="seg">${[["1", "Так"], ["", "Ні"]].map(([v, n]) => `<button type="button" data-act="sound" data-v="${v}" aria-pressed="${(S.sound !== false) === !!v}">${n}</button>`).join("")}</div>
+    ${S.sound !== false ? `<p class="hint">Музика чи подкаст на телефоні зупиняться. Якщо слухаєш щось, вибери «Ні».</p>` : ""}
     ${btn("run", h ? "Почати" : "Вибери справу", "btn", h ? `data-id="${h.id}" data-n="${start.n}"` : "disabled")}${btn("close", "Не зараз", "link")}`);
 }
 
@@ -511,16 +521,18 @@ const ACTIONS = {
   rescue: () => { check(rescue()); render(); toast("Вогники знову горять"); },
   theme: (b) => { S.theme = b.dataset.v; check(save()); applyTheme(); render(); },
   close: () => sheet.close(),
-  stuck: () => { start = { id: "", n: 10 }; stuckSheet(); },
+  stuck: () => { start = { id: "", n: 10, only: false }; stuckSheet(); },
+  timer: (b) => { start = { id: b.dataset.id, n: 30, only: true }; stuckSheet(); },
+  sound: (b) => { S.sound = !!b.dataset.v; check(save()); stuckSheet(); },
   pick: (b) => { start.id = b.dataset.id; stuckSheet(); },
   len: (b) => { start.n = +b.dataset.v; stuckSheet(); },
   run: (b) => startTimer(b.dataset.id, +b.dataset.n),
   finish: () => finishSheet(),
-  more: (b) => { S.timer.target = +b.dataset.n; S.timer.asked = false; save(); sheet.close(); renderTimer(); },
-  drop: () => { S.timer = null; save(); sheet.close(); render(); },
+  more: (b) => { S.timer.target = +b.dataset.n; S.timer.asked = false; save(); ring(); sheet.close(); renderTimer(); },
+  drop: () => { Sound.stop(); S.timer = null; save(); sheet.close(); render(); },
   log: (b) => {
     const h = find(S.timer.id), n = +b.dataset.n;
-    date = S.timer.date; view = "day"; S.timer = null;
+    date = S.timer.date; view = "day"; S.timer = null; Sound.stop();
     sheet.close(); render();
     const v = minutes(h, date), goal = (planOn(h, date) || lastPlan(h)).goal;
     mark(h, h.type === "time" ? v + n : v | ((SLOTS[goal] || [[1]]).find(([bit]) => !(v & bit)) || [0])[0]);
@@ -552,13 +564,13 @@ const ACTIONS = {
     } else S.habits.push({ id: `h${Date.now()}`, name, icon, color, type, group, hidden: false, plans: [{ from: today(), goal, full, days }] });
     check(save()); sheet.close(); render();
   },
-  hide: () => { const h = find(draft.id), p = lastPlan(h); h.oldDays = p.days; h.hidden = true; setPlan(h, { days: [] }); if (S.timer?.id === h.id) S.timer = null; check(save()); sheet.close(); render(); },
+  hide: () => { const h = find(draft.id), p = lastPlan(h); h.oldDays = p.days; h.hidden = true; setPlan(h, { days: [] }); if (S.timer?.id === h.id) { S.timer = null; Sound.stop(); } check(save()); sheet.close(); render(); },
   unhide: (b) => { const h = find(b.dataset.id); h.hidden = false; setPlan(h, { days: h.oldDays }); check(save()); render(); },
   askdel: () => openSheet(`<h2>Видалити «${esc(find(draft.id).name)}»?</h2><p>Зникнуть і всі відмітки цієї справи. Повернути їх не вийде. Якщо просто не хочеш її бачити, краще сховай.</p>${btn("close", "Залишити", "btn")}${btn("del", "Видалити назавжди", "link red")}`),
   del: () => {
     S.habits = S.habits.filter((h) => h.id !== draft.id);
     for (const d of Object.values(S.days)) if (d.done) delete d.done[draft.id];
-    if (S.timer?.id === draft.id) S.timer = null;
+    if (S.timer?.id === draft.id) { S.timer = null; Sound.stop(); }
     check(save()); sheet.close(); render();
   },
 };
