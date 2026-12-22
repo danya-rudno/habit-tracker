@@ -377,24 +377,19 @@ function finishSheet() {
   openSheet(`<h2>Зупинити таймер?</h2><p>${esc(h.name)}. ${e ? `Ти займався ${fmt(e)}.` : "Минуло менше хвилини, зберігати ще нічого."}</p>
     ${e ? keep(e, "btn") : ""}${btn("close", "Займатися далі", e ? "btn soft" : "btn")}${off}`);
 }
-/* «Не можу почати»: пропонує першу незроблену справу, а «Інша справа» відкриває список на вибір */
+/* «Не можу почати»: один екран. Угорі незроблені справи, нижче час, потім старт */
 const notDone = () => ordered().filter((h) => isPlanned(h, today()) && filled(h, today()) < 1 && (h.type === "time" || h.type === "check"));
-function stuckSheet(id) {
+let start = { id: "", n: 10 };   // що вибрано на цьому екрані
+function stuckSheet() {
   if (S.timer) return finishSheet();
   const list = notDone();
   if (!list.length) return openSheet(`<h2>Усе зроблено</h2><p>На сьогодні справ не лишилося. Можеш відпочити.</p>${btn("close", "Добре", "btn")}`);
-  const fresh = list.filter((h) => !h.solo && !filled(h, today()));
-  const h = find(id) || fresh.find((x) => x.type === "time") || fresh[0] || list[0];
-  openSheet(`<span class="ico bigico" style="--c:${h.color}">${icon(h.icon)}</span><h2>${esc(h.name)}, лише 10 хвилин</h2>
-    <p>Встань, поклади телефон екраном униз і відкрий потрібне. Після 10 хвилин можеш зупинитися.</p>
-    ${btn("run", "Почати 10 хвилин", "btn", `data-id="${h.id}" data-n="10"`)}
-    ${list.length > 1 ? btn("other", "Інша справа") : ""}${btn("close", "Не зараз", "link")}`);
-}
-function pickSheet() {
-  openSheet(`<h2>З чого почнеш?</h2><div class="pick">${notDone().map((h) => {
-    const m = minutes(h, today()), goal = planOn(h, today()).goal;
-    return `<button type="button" data-act="pick" data-id="${h.id}" style="--c:${h.color}"><span class="ico">${icon(h.icon)}</span><span class="txt"><b>${esc(h.name)}</b><small>${h.type === "time" ? (m ? `${fmt(m)} з ${fmt(goal)}` : fmt(goal)) : `${slotsDone(m)} з ${goal}`}</small></span>${ARROW_R}</button>`;
-  }).join("")}</div>${btn("close", "Не зараз", "link")}`);
+  const h = list.find((x) => x.id === start.id);
+  openSheet(`<h2>З чого почнеш?</h2>
+    <div class="pick">${list.map((x) => `<button type="button" data-act="pick" data-id="${x.id}" style="--c:${x.color}" aria-pressed="${x === h}"><span class="ico">${icon(x.icon)}</span><span>${esc(x.name)}</span></button>`).join("")}</div>
+    <p class="q">На скільки хвилин</p>
+    <div class="seg">${[10, 20, 30, 60].map((n) => `<button type="button" data-act="len" data-v="${n}" aria-pressed="${start.n === n}">${n}</button>`).join("")}</div>
+    ${btn("run", h ? "Почати" : "Вибери справу", "btn", h ? `data-id="${h.id}" data-n="${start.n}"` : "disabled")}${btn("close", "Не зараз", "link")}`);
 }
 
 /* ---------- що робить кожна кнопка ---------- */
@@ -516,9 +511,9 @@ const ACTIONS = {
   rescue: () => { check(rescue()); render(); toast("Вогники знову горять"); },
   theme: (b) => { S.theme = b.dataset.v; check(save()); applyTheme(); render(); },
   close: () => sheet.close(),
-  stuck: () => stuckSheet(),
-  other: () => pickSheet(),
-  pick: (b) => stuckSheet(b.dataset.id),
+  stuck: () => { start = { id: "", n: 10 }; stuckSheet(); },
+  pick: (b) => { start.id = b.dataset.id; stuckSheet(); },
+  len: (b) => { start.n = +b.dataset.v; stuckSheet(); },
   run: (b) => startTimer(b.dataset.id, +b.dataset.n),
   finish: () => finishSheet(),
   more: (b) => { S.timer.target = +b.dataset.n; S.timer.asked = false; save(); sheet.close(); renderTimer(); },
