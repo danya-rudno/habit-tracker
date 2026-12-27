@@ -67,53 +67,69 @@ const header = (title, sub, right = "") => {
   $("#header").innerHTML = `<div class="wrap"><div><h1>${title}</h1><p>${sub}</p></div>${right}</div>`;
 };
 
-/* НИЖНЯ ПАНЕЛЬ. «Лінза» (.lens) стоїть під вибраною вкладкою, її можна тягнути пальцем.
-   Кнопки створюємо один раз, інакше лінза не змогла б плавно їхати. */
+/* НИЖНЯ ПАНЕЛЬ. Бульбашка (.lens) стоїть під вибраною вкладкою, її можна тягнути пальцем.
+   Щоб рух був плавним, міняємо лише transform і opacity: їх малює відеочип, без перемальовування сторінки.
+   Кожна вкладка має дві копії: сіру і яскраву (.hi). Що ближче бульбашка, то видніша яскрава. */
 const bar = $("#tabs");
-bar.innerHTML = `<i class="lens"></i>${TABS.map(([id, name, d]) => `<button data-act="tab" data-id="${id}">${svg(d)}<span>${name}</span></button>`).join("")}`;
-const tabButtons = [...bar.querySelectorAll("button")], lens = $(".lens", bar);
-const lensTo = (x) => { lens.style.translate = `${x}px 0`; };
-const near = (i) => tabButtons.forEach((b, n) => b.classList.toggle("near", n === i));
-function renderTabs() {
-  const i = TABS.findIndex(([id]) => id === view);
-  tabButtons.forEach((b, n) => n === i ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
-  near(i); lensTo(i * lens.offsetWidth);
+const face = (d, name) => `${svg(d)}<span>${name}</span>`;
+bar.innerHTML = `<i class="lens"><i></i></i>${TABS.map(([id, name, d]) => `<button data-act="tab" data-id="${id}"><span class="face">${face(d, name)}</span><span class="face hi" aria-hidden="true">${face(d, name)}</span></button>`).join("")}`;
+const tabButtons = [...bar.querySelectorAll("button")], bright = [...bar.querySelectorAll(".hi")];
+const lens = $(".lens", bar), glass = $(".lens i", bar);
+const viewIndex = () => TABS.findIndex(([id]) => id === view);
+let cell = 0, lensX = 0, grow = 0, stretch = 0;   // ширина вкладки, місце бульбашки, збільшення і розтяг від 0 до 1
+function paintLens() {
+  lens.style.transform = `translate3d(${lensX.toFixed(2)}px,0,0) scale(${(1 + grow * 0.1 + stretch * 0.2).toFixed(4)},${(1 + grow * 0.1 - stretch * 0.1).toFixed(4)})`;
+  glass.style.opacity = grow.toFixed(3);
+  bright.forEach((b, i) => { b.style.opacity = Math.max(0, 1 - Math.abs(lensX / cell - i)).toFixed(3); });
 }
+function restLens(i) { lensX = i * cell; grow = stretch = 0; paintLens(); }   // стати під вкладку: доїжджає анімація зі style.css
+function renderTabs() {
+  tabButtons.forEach((b, n) => n === viewIndex() ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
+  if (bar.classList.contains("held")) return;
+  cell = lens.offsetWidth;
+  restLens(viewIndex());
+}
+bar.addEventListener("touchstart", (e) => e.preventDefault(), { passive: false });   // щоб iPhone не вмикав лупу й виділення
 bar.addEventListener("pointerdown", (e) => {
   if (e.button || bar.classList.contains("held")) return;
-  const w = lens.offsetWidth, left = bar.getBoundingClientRect().left + 5, x0 = e.clientX;
-  const was = TABS.findIndex(([id]) => id === view);
-  let index = was, moved = false, last = x0, calm;
-  const follow = (clientX) => {
-    const raw = clientX - left - w / 2, x = Math.max(0, Math.min(3 * w, raw)), over = raw - x;
-    lensTo(x + Math.max(-7, Math.min(7, over / 6)));                  // за краєм лінза трохи пружинить
-    bar.style.translate = `${Math.max(-5, Math.min(5, over / 14))}px 0`;
-    const i = Math.round(x / w);
-    if (i !== index) { index = i; near(i); navigator.vibrate?.(8); }
+  const left = bar.getBoundingClientRect().left + 5, x0 = e.clientX, max = cell * (TABS.length - 1);
+  let index = 0, moved = false, target = 0, frame, prev = performance.now();
+  lensX = new DOMMatrix(getComputedStyle(lens).transform).m41;   // підхоплюємо там, де вона зараз, навіть посеред руху
+  const aim = (clientX) => {
+    const raw = clientX - left - cell / 2, x = Math.max(0, Math.min(max, raw));
+    target = x + Math.max(-6, Math.min(6, (raw - x) / 8));         // за краєм трохи пружинить
+    const i = Math.round(x / cell);
+    if (i !== index) { index = i; if (moved) navigator.vibrate?.(8); }
   };
-  bar.setPointerCapture(e.pointerId);
-  bar.classList.add("held");
-  follow(x0);
+  /* Один раз на кадр підтягуємо бульбашку до пальця. ease: яку частку шляху пройти за цей кадр */
+  const tick = (now) => {
+    const dt = Math.max(1, Math.min(34, now - prev)), ease = (ms) => 1 - Math.exp(-dt / ms), before = lensX;
+    prev = now;
+    lensX += (target - lensX) * ease(30);
+    grow += (1 - grow) * ease(70);
+    stretch += (Math.min(1, Math.abs(lensX - before) / dt / 1.4) - stretch) * ease(80);
+    paintLens();
+    frame = requestAnimationFrame(tick);
+  };
   const move = (ev) => {
     if (ev.pointerId !== e.pointerId) return;
-    if (Math.abs(ev.clientX - x0) > 6 && !moved) { moved = true; bar.classList.add("pull"); }
-    if (!moved) return;
-    const speed = Math.min(1, Math.abs(ev.clientX - last) / 22);       // чим швидше тягнеш, тим більше розтягується
-    last = ev.clientX;
-    lens.style.scale = `${1.12 + speed * 0.22} ${1.12 - speed * 0.14}`;
-    clearTimeout(calm); calm = setTimeout(() => { lens.style.scale = ""; }, 70);
-    follow(ev.clientX);
+    if (Math.abs(ev.clientX - x0) > 6) moved = true;
+    if (moved) aim(ev.clientX);
   };
   const end = (ev) => {
     if (ev.pointerId !== e.pointerId) return;
-    clearTimeout(calm);
-    bar.removeEventListener("pointermove", move); bar.removeEventListener("pointerup", end); bar.removeEventListener("pointercancel", end);
-    bar.classList.remove("held", "pull"); bar.style.translate = ""; lens.style.scale = "";
-    if (ev.type === "pointercancel" || (moved && index === was)) return renderTabs();
-    lensTo(index * w);
-    ACTIONS.tab(tabButtons[index]);
+    cancelAnimationFrame(frame);
+    for (const [name, f] of [["pointermove", move], ["pointerup", end], ["pointercancel", end], ["lostpointercapture", end]]) bar.removeEventListener(name, f);
+    bar.classList.remove("held");
+    if (ev.type !== "pointerup" || (moved && index === viewIndex())) return restLens(viewIndex());
+    restLens(index);
+    requestAnimationFrame(() => setTimeout(() => ACTIONS.tab(tabButtons[index])));   // спершу бульбашка рушає, потім малюється екран
   };
-  bar.addEventListener("pointermove", move); bar.addEventListener("pointerup", end); bar.addEventListener("pointercancel", end);
+  aim(x0);
+  bar.classList.add("held");
+  frame = requestAnimationFrame(tick);
+  for (const [name, f] of [["pointermove", move], ["pointerup", end], ["pointercancel", end], ["lostpointercapture", end]]) bar.addEventListener(name, f);
+  bar.setPointerCapture(e.pointerId);
 });
 addEventListener("resize", renderTabs);
 
