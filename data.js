@@ -45,7 +45,17 @@ const OLD_ICONS = { "🌅": "sunrise", "🌙": "moon", "💪": "hand", "🤸": "
 function migrate(s) {
   if (s.v < 2) toV2(s);
   if (s.v < 3) toV3(s);
+  if (s.v < 4) toV4(s);
   return s;
+}
+/* v4: до справ «Спина або прес» і «Розтяжка» прив'язуємо вправи з PDF */
+function toV4(s) {
+  for (const h of s.habits) {
+    if (h.guide || h.solo) continue;
+    if (h.id === "back" || /спина або прес/i.test(h.name)) h.guide = "back";
+    else if (/розт[яе]ж/i.test(h.name)) h.guide = "stretch";
+  }
+  s.v = 4;
 }
 /* v3: папки, вправи на руку рано й увечері, вибір «половина чи повна ціль» */
 function toV3(s) {

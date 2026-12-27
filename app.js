@@ -134,6 +134,7 @@ $("#main").addEventListener("pointerdown", (e) => {
   };
   addEventListener("pointermove", move); addEventListener("pointerup", end); addEventListener("pointercancel", end);
 });
+const SHEET_ICON = svg('<path d="M7 3.500h7l4 4V20.500H7zM10 12h5M10 16h5"/>');
 const TICK = svg('<path d="M5 12.500l4.500 4.500L19 7.500"/>');
 const SLOTS = { 2: [[1, "ранок", "sunrise"], [2, "вечір", "moon"]], 3: [[1, "ранок", "sunrise"], [2, "день", "star"], [4, "вечір", "moon"]] };
 /* Прозорий системний перемикач поверх квадратика: саме він дає вібрацію на iPhone, звичайна кнопка так не вміє */
@@ -145,12 +146,15 @@ function habitRow(h) {
   if (h.type === "time") { const m = minutes(h, date); note = m ? `${fmt(m)} з ${fmt(goal)}` : fmt(goal); }
   else if (h.type === "check") note = `${slotsDone(minutes(h, date))} з ${goal}`;
   else { const t = dayOf(date)[h.type]; note = t ? `${h.type === "wake" ? "прокинувся" : "заснув"} о ${t}` : "вкажи час у блоці «Ранок»"; }
+  const plan = guideDay(h, date), name = nameOn(h, date);
+  if (plan) note += `, ${GUIDES[h.guide].rename ? plan.sub || "без файлу" : plan.name}`;
   const slots = h.type === "check" && goal > 1 ? SLOTS[goal] : null, v = minutes(h, date);
-  const body = `<span class="ico">${icon(h.icon)}</span><span class="txt"><b>${esc(h.name)}</b><small>${note}</small></span>
+  const body = `<span class="ico">${icon(h.icon)}</span><span class="txt"><b>${esc(name)}</b><small>${note}</small></span>
     <span class="fl" aria-label="Серія: ${n}">${flame(n, part ? "" : "wait")}${n || ""}</span>`;
   return `<li style="--c:${h.color}">
-    ${h.type === "time" && !future ? `<button class="open" data-act="habit" data-id="${h.id}">${body}</button>` : `<div class="open">${body}</div>`}
-    ${slots ? slots.map(([bit, name, pic]) => `<span class="box slot" data-fill="${v & bit ? 1 : 0}">${v & bit ? TICK : icon(pic)}${tap("slot", h, `${h.name}, ${name}`, v & bit, future, `data-bit="${bit}"`)}</span>`).join("") : `<span class="box" data-fill="${part}">${part === 1 ? TICK : ""}${tap("mark", h, `${h.name}: ${part === 1 ? "зроблено" : part ? "половина" : "не зроблено"}`, part === 1, future || auto)}</span>`}</li>`;
+    ${h.type === "time" && !future ? `<button class="open" data-act="habit" data-id="${h.id}">${body}</button>` : plan && h.type !== "time" ? `<button class="open" data-act="guide" data-id="${h.id}">${body}</button>` : `<div class="open">${body}</div>`}
+    ${plan ? `<button class="pencil" data-act="guide" data-id="${h.id}" aria-label="Вправи: ${esc(name)}">${SHEET_ICON}</button>` : ""}
+    ${slots ? slots.map(([bit, part, pic]) => `<span class="box slot" data-fill="${v & bit ? 1 : 0}">${v & bit ? TICK : icon(pic)}${tap("slot", h, `${name}, ${part}`, v & bit, future, `data-bit="${bit}"`)}</span>`).join("") : `<span class="box" data-fill="${part}">${part === 1 ? TICK : ""}${tap("mark", h, `${name}: ${part === 1 ? "зроблено" : part ? "половина" : "не зроблено"}`, part === 1, future || auto)}</span>`}</li>`;
 }
 /* Папки йдуть у порядку, який ти виставив у «Справах» */
 function dayList() {
@@ -307,11 +311,36 @@ sheet.addEventListener("click", (e) => { if (e.target === sheet) sheet.close(); 
 const btn = (act, text, cls = "btn soft", extra = "") => `<button type="button" class="${cls}" data-act="${act}" ${extra}>${text}</button>`;
 const find = (id) => S.habits.find((h) => h.id === id);
 
+const STEPS = Array.from({ length: 24 }, (_, i) => (i + 1) * 5), CELL = 64;   // 5, 10 … 120 хв; ширина одного числа
+let amount = 30;
 function minutesSheet(h) {
   const m = minutes(h, date), id = `data-id="${h.id}"`;
   openSheet(`<h2>${esc(h.name)}</h2><p class="mins">${fmt(m)}</p>
-    <div class="grid4">${[-10, 10, 30, 60].map((n) => btn("plus", `${n > 0 ? "+" : "−"}${Math.abs(n)}`, "btn soft", `${id} data-n="${n}" ${n < 0 && !m ? "disabled" : ""}`)).join("")}</div>
-    ${date === today() && !S.timer ? btn("timer", "Увімкнути таймер", "btn", id) : ""}${btn("close", "Готово", "link")}`);
+    <p class="q">Гортай і вибери, скільки хвилин</p>
+    <div class="wheel" aria-label="Хвилини">${STEPS.map((n) => `<button type="button" data-act="amount" data-n="${n}">${n}</button>`).join("")}</div>
+    <div class="two">${btn("plus", "", "btn soft", `${id} data-n="-1" ${m ? "" : "disabled"}`)}${btn("plus", "", "btn", `${id} data-n="1"`)}</div>
+    ${date === today() && !S.timer ? btn("timer", "Увімкнути таймер", "btn soft", id) : ""}${btn("close", "Готово", "link")}`);
+  const wheel = $(".wheel", sheet);
+  wheel.scrollLeft = STEPS.indexOf(amount) * CELL;
+  wheel.onscroll = () => { amount = STEPS[Math.min(STEPS.length - 1, Math.max(0, Math.round(wheel.scrollLeft / CELL)))]; showAmount(); };
+  showAmount();
+}
+/* Підсвічує вибране число й пише його на кнопках */
+function showAmount() {
+  for (const b of sheet.querySelectorAll(".wheel button")) b.setAttribute("aria-pressed", String(+b.dataset.n === amount));
+  for (const b of sheet.querySelectorAll("[data-act=plus]")) b.textContent = `${b.dataset.n > 0 ? "Додати" : "Відняти"} ${fmt(amount)}`;
+}
+
+/* Вправи з PDF на вибраний день. key: інший день (A, B, C), якщо хочеш поміняти */
+function guideSheet(h, key) {
+  const g = GUIDES[h.guide], planned = g.week[weekday(date) - 1], now = key || planned, day = g.days[now];
+  const keys = Object.keys(g.days).filter((k) => g.days[k].pages.length), can = date <= today() && h.type === "check" && !filled(h, date) && (planOn(h, date) || lastPlan(h)).goal === 1;
+  openSheet(`<div class="ghd"><div><h2>${esc(day.name)}</h2><small>${WD_FULL[weekday(date) - 1]}${day.sub ? `, ${day.sub}` : ""}</small></div>${btn("close", "Закрити", "link")}</div>
+    ${day.pages.length ? "" : `<p>На цей день у твоєму PDF вправ немає, є лише назва «${esc(day.name)}». Коли буде файл, додамо його сюди.</p>`}
+    <div class="seg">${keys.map((k) => `<button type="button" data-act="gday" data-id="${h.id}" data-v="${k}" aria-pressed="${k === now}">${esc(g.rename ? g.days[k].name : "День")} ${k}</button>`).join("")}</div>
+    ${now === planned ? "" : `<p class="hint">За планом сьогодні інше: ${esc(g.days[planned].name)}.</p>`}
+    ${day.pages.map((src, i) => `<img class="page" src="${src}" alt="Вправи, сторінка ${i + 1}">`).join("")}
+    ${can ? btn("gdone", "Зробив, відмітити", "btn", `data-id="${h.id}"`) : ""}${h.type === "time" && date === today() && !S.timer ? btn("timer", "Увімкнути таймер", "btn", `data-id="${h.id}"`) : ""}`);
 }
 
 /* Форма справи. draft: чернетка, поки не натиснуто «Зберегти» */
@@ -326,6 +355,7 @@ function habitForm() {
     ${f.type === "check" ? `<p class="q">Скільки разів на день</p><div class="seg">${[[1, "Один"], [2, "Рано й увечері"], [3, "Тричі"]].map(([v, n]) => `<button type="button" data-act="f" data-k="goal" data-v="${v}" aria-pressed="${f.goal === v}">${n}</button>`).join("")}</div>${f.goal > 1 ? `<p class="hint">Вогник загориться, лише коли відмітиш усе.</p>` : ""}` : ""}
     ${f.type === "wake" || f.type === "sleep" ? `<label class="time"><span>${f.type === "wake" ? "Встати до" : "Заснути до"}</span><span class="tbox"><input type="time" id="f-time" value="${f.goal}"></span></label><p class="hint">Відмічається само, коли вкажеш час у блоці «Ранок».</p>` : ""}
     <label class="field row"><span>Папка</span><select id="f-group">${S.groups.map((g) => `<option value="${g.id}" ${g.id === f.group ? "selected" : ""}>${esc(g.name)}</option>`).join("")}</select></label>
+    ${f.type === "time" || f.type === "check" ? `<label class="field row"><span>Вправи з PDF</span><select id="f-guide"><option value="">немає</option>${Object.entries(GUIDES).map(([v, g]) => `<option value="${v}" ${v === f.guide ? "selected" : ""}>${esc(g.title)}</option>`).join("")}</select></label>` : ""}
     <p class="q">Дні</p><div class="seg days">${WD.map((n, i) => `<button type="button" data-act="fday" data-v="${i + 1}" aria-pressed="${f.days.includes(i + 1)}">${n}</button>`).join("")}</div>
     <p class="q">Іконка</p><div class="icons">${ICONS.map((x) => `<button type="button" data-act="f" data-k="icon" data-v="${x}" aria-pressed="${f.icon === x}" aria-label="Іконка ${x}">${icon(x)}</button>`).join("")}<input id="f-icon" aria-label="Своя іконка" placeholder="або свій смайлик" value="${ICONS.includes(f.icon) ? "" : esc(f.icon)}"></div>
     <p class="q">Колір</p><div class="colors">${COLORS.map((x, i) => `<button type="button" style="--c:${x}" data-act="f" data-k="color" data-v="${x}" aria-pressed="${f.color === x}" aria-label="Колір ${i + 1}"></button>`).join("")}</div>
@@ -335,6 +365,7 @@ function habitForm() {
 function readForm() {
   draft.name = $("#f-name").value.trim();
   draft.group = $("#f-group").value;
+  draft.guide = $("#f-guide")?.value || "";
   const t = $("#f-time"), own = $("#f-icon").value.trim();
   if (t && t.value) draft.goal = t.value;
   if (own && !ICON[own]) draft.icon = [...new Intl.Segmenter().segment(own)][0].segment;   // лише один символ
@@ -350,7 +381,7 @@ function startTimer(id, n) {
 function ring() {
   if (S.sound === false) return Sound.stop();
   const left = (S.timer.target - passed()) * 60;
-  Sound.play(left, `${find(S.timer.id).name}, ${fmt(S.timer.target)}`).then((ok) => ok || toast("Телефон не дозволив звук, але таймер іде"));
+  Sound.play(left, `${nameOn(find(S.timer.id), S.timer.date)}, ${fmt(S.timer.target)}`).then((ok) => ok || toast("Телефон не дозволив звук, але таймер іде"));
 }
 const elapsed = () => {
   const s = Math.floor(passed() * 60), h = Math.floor(s / 3600);
@@ -362,7 +393,7 @@ function renderTimer() {
   if (!h) return;
   const left = S.timer.target * 60 - Math.floor(passed() * 60);
   box.classList.toggle("over", left <= 0);
-  box.innerHTML = `<span class="ico" style="--c:${h.color}">${icon(h.icon)}</span><span class="txt"><b>${elapsed()}</b><small>${esc(h.name)}, ціль ${fmt(S.timer.target)}</small></span><button class="btn" data-act="finish">Зупинити</button>`;
+  box.innerHTML = `<span class="ico" style="--c:${h.color}">${icon(h.icon)}</span><span class="txt"><b>${elapsed()}</b><small>${esc(nameOn(h, S.timer.date))}, ціль ${fmt(S.timer.target)}</small></span><button class="btn" data-act="finish">Зупинити</button>`;
   if (left <= 0 && !S.timer.asked && !sheet.open) { S.timer.asked = true; save(); finishSheet(); }
 }
 setInterval(() => {
@@ -374,7 +405,7 @@ function finishSheet() {
   const h = find(S.timer.id), { target } = S.timer, e = Math.min(600, Math.floor(passed())), done = passed() >= target;
   const off = btn("drop", "Вимкнути без збереження", "link red");
   if (h.type !== "time") {
-    return openSheet(`<h2>${esc(h.name)}</h2><p>Уже зробив?</p>${btn("log", "Так, відмітити", "btn", 'data-n="1"')}${btn("close", "Ще роблю")}${off}`);
+    return openSheet(`<h2>${esc(nameOn(h, S.timer.date))}</h2><p>Уже зробив?</p>${btn("log", "Так, відмітити", "btn", 'data-n="1"')}${btn("close", "Ще роблю")}${off}`);
   }
   const next = [30, 60, 90, 120].find((n) => n > Math.max(target, e)) || Math.max(target, e) + 30;
   const keep = (n, cls, text = "Зберегти") => btn("log", `${text} ${fmt(n)}`, cls, `data-n="${n}"`);
@@ -393,7 +424,7 @@ function stuckSheet() {
   const h = start.only ? find(start.id) : list.find((x) => x.id === start.id);
   const times = start.only ? [15, 30, 60, 90, 120] : [10, 20, 30, 60];
   openSheet(`<h2>${start.only ? esc(h.name) : "З чого почнеш?"}</h2>
-    ${start.only ? "" : `<div class="pick">${list.map((x) => `<button type="button" data-act="pick" data-id="${x.id}" style="--c:${x.color}" aria-pressed="${x === h}"><span class="ico">${icon(x.icon)}</span><span>${esc(x.name)}</span></button>`).join("")}</div>`}
+    ${start.only ? "" : `<div class="pick">${list.map((x) => `<button type="button" data-act="pick" data-id="${x.id}" style="--c:${x.color}" aria-pressed="${x === h}"><span class="ico">${icon(x.icon)}</span><span>${esc(nameOn(x, today()))}</span></button>`).join("")}</div>`}
     <p class="q">На скільки хвилин</p>
     <div class="seg">${times.map((n) => `<button type="button" data-act="len" data-v="${n}" aria-pressed="${start.n === n}">${n}</button>`).join("")}</div>
     <p class="q">Звук у кінці</p>
@@ -408,7 +439,7 @@ function mark(h, value) {
   check(setDone(h, date, value));
   refreshDay();
   const now = habitStreak(h).now;
-  if (Math.floor(now / LEVEL) > lvl) toast(`${h.name}: новий рівень вогника!`);
+  if (Math.floor(now / LEVEL) > lvl) toast(`${nameOn(h, date)}: новий рівень вогника!`);
   else if (!wasLit && dayStatus(date) === "done") {
     toast("Вогник дня горить!");
     $(".day-flame").classList.add("pop");
@@ -511,7 +542,11 @@ const ACTIONS = {
     mark(h, h.type === "check" ? (v ? 0 : 1) : v < goal / 2 ? goal / 2 : v < goal ? goal : 0);
   },
   habit: (b) => minutesSheet(find(b.dataset.id)),
-  plus: (b) => { const h = find(b.dataset.id); mark(h, Math.min(960, Math.max(0, minutes(h, date) + +b.dataset.n))); minutesSheet(h); },
+  plus: (b) => { const h = find(b.dataset.id); mark(h, Math.min(960, Math.max(0, minutes(h, date) + b.dataset.n * amount))); minutesSheet(h); },
+  amount: (b) => { amount = +b.dataset.n; b.parentElement.scrollLeft = STEPS.indexOf(amount) * CELL; showAmount(); },
+  guide: (b) => guideSheet(find(b.dataset.id)),
+  gday: (b) => guideSheet(find(b.dataset.id), b.dataset.v),
+  gdone: (b) => { sheet.close(); mark(find(b.dataset.id), 1); },
   choose: (b) => {
     const { field, v } = b.dataset, on = b.getAttribute("aria-pressed") === "true";
     check(setDay(date, field, on ? null : v));
@@ -538,7 +573,7 @@ const ACTIONS = {
     mark(h, h.type === "time" ? v + n : v | ((SLOTS[goal] || [[1]]).find(([bit]) => !(v & bit)) || [0])[0]);
   },
   add: () => { draft = { name: "", icon: "star", color: COLORS[S.habits.length % COLORS.length], type: "time", goal: 60, full: false, group: S.groups[0].id, days: [...ALL] }; habitForm(); },
-  edit: (b) => { const h = find(b.dataset.id), p = lastPlan(h); draft = { id: h.id, name: h.name, icon: h.icon, color: h.color, type: h.type, group: h.group, full: !!p.full, goal: p.goal, days: [...(h.hidden ? h.oldDays : p.days)] }; habitForm(); },
+  edit: (b) => { const h = find(b.dataset.id), p = lastPlan(h); draft = { id: h.id, name: h.name, icon: h.icon, color: h.color, type: h.type, group: h.group, guide: h.guide, full: !!p.full, goal: p.goal, days: [...(h.hidden ? h.oldDays : p.days)] }; habitForm(); },
   f: (b) => {
     readForm();
     const { k, v } = b.dataset;
@@ -555,13 +590,13 @@ const ACTIONS = {
     readForm();
     if (!draft.name) return $("#f-name").focus();
     if (!draft.days.length) return toast("Вибери хоча б один день");
-    const { id, name, icon, color, type, goal, full, group, days } = draft;
+    const { id, name, icon, color, type, goal, full, group, guide, days } = draft;
     if (id) {
       const h = find(id), p = lastPlan(h);
-      Object.assign(h, { name, icon, color, group });
+      Object.assign(h, { name, icon, color, group, guide });
       if (h.hidden) { h.oldDays = days; setPlan(h, { goal, full }); }
       else if (p.goal !== goal || !!p.full !== full || p.days.join() !== days.join()) setPlan(h, { goal, full, days });
-    } else S.habits.push({ id: `h${Date.now()}`, name, icon, color, type, group, hidden: false, plans: [{ from: today(), goal, full, days }] });
+    } else S.habits.push({ id: `h${Date.now()}`, name, icon, color, type, group, guide, hidden: false, plans: [{ from: today(), goal, full, days }] });
     check(save()); sheet.close(); render();
   },
   hide: () => { const h = find(draft.id), p = lastPlan(h); h.oldDays = p.days; h.hidden = true; setPlan(h, { days: [] }); if (S.timer?.id === h.id) { S.timer = null; Sound.stop(); } check(save()); sheet.close(); render(); },
