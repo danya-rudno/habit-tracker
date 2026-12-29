@@ -200,7 +200,7 @@ dialog::backdrop { background: rgb(10 22 36 / .5); }
 .slot .pic { width: 20px; height: 20px; color: var(--soft); } .slot .pic .a { fill: none; }
 
 /* Місяць: шапка з іконками стоїть на місці, дні гортаються під нею */
-body[data-view=month] #main { height: 100dvh; padding-bottom: calc(var(--bot, 130px) + 8px); grid-template-rows: minmax(0, 1fr); }
+body[data-view=month] #main { height: 100dvh; padding-bottom: calc(var(--bot, 130px) + 8px); grid-template-rows: auto minmax(0, 1fr); }
 .book { overflow: hidden auto; overscroll-behavior: contain; align-self: start; max-height: 100%; scrollbar-width: none; } .book::-webkit-scrollbar { display: none; }
 .book .head { position: sticky; top: 0; z-index: 1; background: var(--card); border-bottom: 2px solid var(--line); }
 .book .legend { padding: 14px 12px; }
@@ -240,3 +240,14 @@ select { text-align: center; text-align-last: center; }
 /* Вправи з PDF */
 .ghd { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--card); margin: -22px -18px 0; padding: 14px 8px 10px 18px; }
 .page { display: block; width: 100%; height: auto; border-radius: 16px; background: #FFFDF8; }
+
+/* Звіти за місяць */
+.ends { display: flex; justify-content: space-between; }
+.mtabs { background: var(--card); }
+.notes .line { align-items: flex-start; padding: 8px 10px 8px 0; } .notes .head { align-items: center; padding-block: 0; }
+.sc { width: 54px; flex: none; text-align: center; color: var(--soft); }
+.notes .ins { font-variant-numeric: tabular-nums; width: 50px; flex: none; padding: 0; text-align: center; font-size: 14px; color: var(--soft); line-height: 30px; }
+.notes .sc { line-height: 30px; } .sc i { display: grid; place-items: center; width: 30px; height: 30px; margin: auto; border-radius: 9px; font-style: normal; font-weight: 700; color: #1D3448; }
+.s1 { background: #F4A58F; } .s2 { background: #F7C08A; } .s3 { background: #F5D469; } .s4 { background: #BFD877; } .s5 { background: #8FD6B8; }
+.note { flex: 1; min-width: 0; padding: 5px 0 0 8px; font-size: 14px; line-height: 1.35; color: var(--soft); } .nt { display: block; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; } .nt + .nt { margin-top: 4px; } .nt b { color: var(--accent); font-weight: 600; }
+.notes .head > span { color: inherit; font-size: 13px; font-weight: 600; line-height: 1.2; } .notes .head .note { padding-top: 0; }

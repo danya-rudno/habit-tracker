@@ -283,7 +283,7 @@ function renderDay() {
     ${date === t ? `<button class="btn start" data-act="stuck">Не можу почати</button>` : ""}
     <div id="list"></div>
     ${past ? `<section class="card"><h2>Вечірній звіт</h2>
-      <p class="q">День був продуктивний?</p>${choice("mood", d.mood, [["yes", "Так"], ["half", "Частково"], ["no", "Ні"]])}
+      <p class="q">Наскільки продуктивний був день?</p>${choice("mood", d.mood, SCORES.map((n) => [n, n]))}<p class="hint ends"><span>1 зовсім ні</span><span>5 дуже</span></p>
       <label class="field row"><span>Instagram</span><select data-field="insta"><option value="">не вказано</option>
         ${insta.map((m) => `<option value="${m}" ${d.insta === m ? "selected" : ""}>${m ? fmt(m) : "0 хв"}</option>`).join("")}</select></label>
       <label class="field"><span>Фраза дня</span><input data-field="phrase" maxlength="80" value="${esc(d.phrase)}" placeholder="Одним реченням"></label>
@@ -293,6 +293,22 @@ function renderDay() {
 }
 
 /* ---------- МІСЯЦЬ ---------- */
+const SCORES = ["1", "2", "3", "4", "5"];
+let monthTab = "habits";   // що показує «Місяць»: habits = справи, notes = звіти
+const average = (list) => list.reduce((x, y) => x + y, 0) / list.length;
+/* Таблиця вечірніх звітів: оцінка, Instagram, що пішло не так і що зміню */
+function notesTable(days, t) {
+  const line = (name, text) => text?.trim() ? `<span class="nt"><b>${name}</b> ${esc(text.trim())}</span>` : "";
+  return `<div class="book notes"><div class="line head"><span class="num">День</span><span class="sc">Оцінка</span><span class="ins">Insta</span><span class="note">Висновки</span></div>
+    ${days.map((k) => {
+      const d = dayOf(k), text = line("Не так:", d.wrong) + line("Зміню:", d.fix);
+      return `<button class="line ${k === t ? "today" : ""} ${weekday(k) === 7 ? "sun" : ""}" data-act="day" data-id="${k}">
+        <span class="num"><b>${toDate(k).getDate()}</b><small>${WD[weekday(k) - 1]}</small></span>
+        <span class="sc">${d.mood ? `<i class="s${d.mood}">${d.mood}</i>` : "–"}</span>
+        <span class="ins">${d.insta === undefined ? "–" : `${Math.floor(d.insta / 60)}:${pad(d.insta % 60)}`}</span>
+        <span class="note">${text || "–"}</span></button>`;
+    }).join("") || `<p class="empty">Тут з'являться твої вечірні звіти.</p>`}</div>`;
+}
 function renderMonth() {
   const [y, m] = month.split("-").map(Number), count = new Date(y, m, 0).getDate(), t = today();
   const days = Array.from({ length: count }, (_, i) => `${month}-${pad(i + 1)}`);
@@ -302,11 +318,18 @@ function renderMonth() {
   const total = used.reduce((a, k) => a + studied(k), 0);
   header(monthName(month), `${lit} ${plural(lit, "день", "дні", "днів")} з вогником, ${fmt(total)} навчання`,
     `<div class="arrows"><button data-act="move" data-n="-1" aria-label="Попередній місяць">${ARROW_L}</button><button data-act="move" data-n="1" aria-label="Наступний місяць">${ARROW_R}</button></div>`);
+  const switcher = `<div class="seg mtabs">${[["habits", "Справи"], ["notes", "Звіти"]].map(([v, n]) => `<button data-act="mtab" data-v="${v}" aria-pressed="${monthTab === v}">${n}</button>`).join("")}</div>`;
+  if (monthTab === "notes") {
+    const scores = used.map((k) => +dayOf(k).mood).filter(Boolean), insta = used.map((k) => dayOf(k).insta).filter((x) => x !== undefined);
+    $("#header p").textContent = scores.length || insta.length ? `у середньому: ${[scores.length ? `оцінка ${average(scores).toFixed(1).replace(".", ",")}` : "", insta.length ? `Instagram ${fmt(Math.round(average(insta)))}` : ""].filter(Boolean).join(", ")}` : "ще немає звітів";
+    $("#main").innerHTML = switcher + notesTable(used, t);
+    return $(".line.today")?.scrollIntoView({ block: "center" });
+  }
   const cell = (h, k) => {
     const s = habitStatus(h, k), part = filled(h, k);
     return `<i class="c ${s === "open" ? "todo" : s} ${part === 0.5 || (!part && minutes(h, k)) ? "half" : ""}" style="--c:${h.color}"></i>`;
   };
-  $("#main").innerHTML = `<div class="book" style="--n:${cols.length || 1}">
+  $("#main").innerHTML = `${switcher}<div class="book" style="--n:${cols.length || 1}">
     <div class="line head"><span class="num">День</span><span class="phrase">Фраза дня</span><span class="cells">${cols.map((h) => `<i title="${esc(h.name)}">${icon(h.icon)}</i>`).join("")}</span><span class="end"></span></div>
     ${days.map((k) => `<button class="line ${k === t ? "today" : ""} ${weekday(k) === 7 ? "sun" : ""} ${k < S.startedAt ? "before" : ""}" data-act="day" data-id="${k}" aria-label="${dayMonth(k)}">
       <span class="num"><b>${toDate(k).getDate()}</b><small>${WD[weekday(k) - 1]}</small></span><span class="phrase">${esc(dayOf(k).phrase)}</span>
@@ -585,6 +608,7 @@ const ACTIONS = {
   tab: (b) => { if (b.dataset.id === "day") date = today(); if (b.dataset.id === "month") month = today().slice(0, 7); go(b.dataset.id); },
   day: (b) => { date = b.dataset.id; go("day"); },
   move: (b) => { month = addMonths(month, +b.dataset.n); go(view); },   // стрілки в «Місяці»
+  mtab: (b) => { monthTab = b.dataset.v; render(); },
   cal: () => { calMonth = date.slice(0, 7); calendarSheet(); },
   calmove: (b) => { calMonth = addMonths(calMonth, +b.dataset.n); calendarSheet(); },
   calday: (b) => { date = b.dataset.id; sheet.close(); go("day"); },

@@ -46,7 +46,14 @@ function migrate(s) {
   if (s.v < 2) toV2(s);
   if (s.v < 3) toV3(s);
   if (s.v < 4) toV4(s);
+  if (s.v < 5) toV5(s);
   return s;
+}
+/* v5: оцінка дня від 1 до 5 замість «так, частково, ні» */
+function toV5(s) {
+  const score = { yes: "5", half: "3", no: "1" };
+  for (const d of Object.values(s.days)) if (score[d.mood]) d.mood = score[d.mood];
+  s.v = 5;
 }
 /* v4: до справ «Спина або прес» і «Розтяжка» прив'язуємо вправи з PDF */
 function toV4(s) {
